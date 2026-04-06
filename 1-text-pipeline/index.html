@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Text Pipeline Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gpt-tokenizer@3.4.0/dist/r50k_base.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.2/dist/gsap.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+  <!-- Stage: one step visible at a time, centered -->
+  <div id="stage">
+
+    <!-- Step 1: Text Input -->
+    <section id="step-input" class="step active">
+      <div class="step-inner">
+        <div class="step-badge">Step 1 of 7</div>
+        <h2 class="section-title">You type a prompt. This is where it all begins.</h2>
+        <p class="section-desc">
+          Every interaction with an LLM starts here &mdash; raw text. But the model doesn't read words the way you do.
+          Let's peek behind the curtain.
+        </p>
+        <textarea
+          id="input-text"
+          rows="3"
+          class="w-full bg-white border border-gray-300 rounded-lg p-4 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none font-mono text-sm mt-4"
+          placeholder="Type or paste text here..."
+        >Every effort moves you forward.</textarea>
+        <button
+          id="btn-tokenize"
+          class="mt-4 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors"
+        >
+          Tokenize &rarr;
+        </button>
+      </div>
+    </section>
+
+    <!-- Step 2: Tokens -->
+    <section id="step-tokens" class="step">
+      <div class="step-inner">
+        <div class="step-badge">Step 2 of 7</div>
+        <h2 class="section-title">The first thing the model does? Chop your text into tokens.</h2>
+        <p class="section-desc">
+          The tokenizer uses Byte Pair Encoding to split text into subword units.
+          Common words stay whole, rarer words get broken into pieces.
+        </p>
+        <div id="tokens-display" class="flex flex-wrap gap-1.5 mt-4"></div>
+      </div>
+    </section>
+
+    <!-- Step 3: Token IDs -->
+    <section id="step-token-ids" class="step">
+      <div class="step-inner">
+        <div class="step-badge">Step 3 of 7</div>
+        <h2 class="section-title">Each token is just a number in a 50,257-word dictionary.</h2>
+        <p class="section-desc">
+          The model doesn't see text &mdash; it sees integers. Every token maps to a unique ID
+          in GPT-2's vocabulary. These numbers are what actually flow into the network.
+        </p>
+        <div id="token-ids-display" class="flex flex-wrap gap-1.5 mt-4"></div>
+      </div>
+    </section>
+
+    <!-- Step 4: Sliding Window -->
+    <section id="step-sliding-window" class="step">
+      <div class="step-inner">
+        <div class="step-badge">Step 4 of 7</div>
+        <h2 class="section-title">The model never sees all tokens at once &mdash; it trains on sliding windows.</h2>
+        <p class="section-desc">
+          During training, we create overlapping chunks. The <strong class="text-blue-600">input</strong>
+          is a window of tokens, the <strong class="text-emerald-600">target</strong> is shifted
+          by one &mdash; the model learns to predict the next token.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-6 mt-4">
+          <label class="flex items-center gap-2 text-sm text-gray-600">
+            max_length
+            <input id="slider-maxlen" type="range" min="2" max="10" value="4" class="accent-blue-600" />
+            <span id="val-maxlen" class="font-mono text-blue-600 font-semibold">4</span>
+          </label>
+          <label class="flex items-center gap-2 text-sm text-gray-600">
+            stride
+            <input id="slider-stride" type="range" min="1" max="10" value="1" class="accent-purple-600" />
+            <span id="val-stride" class="font-mono text-purple-600 font-semibold">1</span>
+          </label>
+        </div>
+        <div id="sliding-window-display" class="mt-6 space-y-3 overflow-x-auto max-h-64 overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- Step 5: Token Embeddings -->
+    <section id="step-token-embed" class="step">
+      <div class="step-inner">
+        <div class="step-badge">Step 5 of 7</div>
+        <h2 class="section-title">A bare number isn't useful. Each token gets an embedding vector.</h2>
+        <p class="section-desc">
+          Token IDs look up learned embedding vectors &mdash; dense numerical representations that capture meaning.
+          Click a token to see its illustrative 16-dimensional vector.
+          <span class="text-amber-600 text-xs font-medium">(Illustrative &mdash; not real trained weights)</span>
+        </p>
+        <div id="token-embed-picks" class="flex flex-wrap gap-1.5 mt-4"></div>
+        <div id="token-embed-chart-wrap" class="mt-6 hidden">
+          <p id="token-embed-label" class="text-sm text-gray-500 mb-2"></p>
+          <canvas id="chart-token-embed" height="180"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 6: Positional Embeddings -->
+    <section id="step-pos-embed" class="step">
+      <div class="step-inner">
+        <div class="step-badge">Step 6 of 7</div>
+        <h2 class="section-title">Same word, different position = different meaning.</h2>
+        <p class="section-desc">
+          "Bank" at position 2 isn't the same as "bank" at position 9. Positional embeddings
+          encode <em>where</em> a token sits. Pick a token to compare at two positions.
+          <span class="text-amber-600 text-xs font-medium">(Illustrative vectors)</span>
+        </p>
+        <div id="pos-embed-picks" class="flex flex-wrap gap-1.5 mt-4"></div>
+        <div id="pos-embed-charts" class="mt-6 hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <p id="pos-label-a" class="text-sm text-gray-500 mb-1"></p>
+            <canvas id="chart-pos-a" height="180"></canvas>
+          </div>
+          <div>
+            <p id="pos-label-b" class="text-sm text-gray-500 mb-1"></p>
+            <canvas id="chart-pos-b" height="180"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 7: Input Embedding -->
+    <section id="step-input-embed" class="step">
+      <div class="step-inner">
+        <div class="step-badge">Step 7 of 7</div>
+        <h2 class="section-title">Token + Position = the final input the transformer sees.</h2>
+        <p class="section-desc">
+          Add the token embedding and positional embedding element-wise. This combined vector carries
+          both <em>what</em> the token is and <em>where</em> it appears &mdash; ready for the transformer.
+          <span class="text-amber-600 text-xs font-medium">(Illustrative vectors)</span>
+        </p>
+        <div id="input-embed-picks" class="flex flex-wrap gap-1.5 mt-4"></div>
+        <div id="input-embed-charts" class="mt-6 hidden space-y-4">
+          <div>
+            <p class="text-sm text-gray-500 mb-1">Token Embedding</p>
+            <canvas id="chart-ie-token" height="140"></canvas>
+          </div>
+          <div class="flex items-center justify-center text-2xl text-gray-400 font-bold">+</div>
+          <div>
+            <p class="text-sm text-gray-500 mb-1">Positional Embedding</p>
+            <canvas id="chart-ie-pos" height="140"></canvas>
+          </div>
+          <div class="flex items-center justify-center text-2xl text-gray-400 font-bold">=</div>
+          <div>
+            <p class="text-sm text-emerald-600 mb-1 font-semibold">Input Embedding (Token + Position)</p>
+            <canvas id="chart-ie-final" height="140"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Navigation: back / next arrows + progress dots -->
+  <nav id="step-nav" class="hidden">
+    <button id="btn-back" class="nav-arrow" aria-label="Previous step">&larr;</button>
+    <div id="progress-dots"></div>
+    <button id="btn-next" class="nav-arrow" aria-label="Next step">&rarr;</button>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>
