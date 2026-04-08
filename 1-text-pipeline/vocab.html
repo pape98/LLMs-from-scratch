@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPT-2 Vocabulary Browser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gpt-tokenizer@3.4.0/dist/r50k_base.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    #vocab-table { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+    .token-cell { white-space: pre; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+
+  <div class="max-w-3xl mx-auto px-4 py-8">
+    <a href="./" class="text-sm text-blue-600 hover:text-blue-800">&larr; Back to pipeline</a>
+
+    <h1 class="text-2xl font-bold mt-4 mb-1">GPT-2 Vocabulary</h1>
+    <p class="text-sm text-gray-500 mb-3">50,257 tokens used by the r50k_base (GPT-2) tokenizer.</p>
+    <div class="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mb-4">
+      <span class="font-mono">␣</span> = space character. In BPE, spaces are part of the token itself, not separate.
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-3 mb-4">
+      <input
+        id="search"
+        type="text"
+        placeholder="Search by token text or ID..."
+        class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+      <select id="page-size" class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+        <option value="100">100 per page</option>
+        <option value="500">500 per page</option>
+        <option value="1000">1000 per page</option>
+      </select>
+    </div>
+
+    <div class="flex items-center justify-between mb-3">
+      <p id="result-count" class="text-xs text-gray-400"></p>
+      <div class="flex items-center gap-2">
+        <button id="btn-prev" class="px-3 py-1 text-sm bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-30" disabled>&larr; Prev</button>
+        <span id="page-label" class="text-xs text-gray-500"></span>
+        <button id="btn-next" class="px-3 py-1 text-sm bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-30">&rarr; Next</button>
+      </div>
+    </div>
+
+    <table class="w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+      <thead>
+        <tr class="bg-gray-100 text-left text-xs text-gray-500 uppercase tracking-wider">
+          <th class="px-4 py-2 w-24">ID</th>
+          <th class="px-4 py-2">Token</th>
+        </tr>
+      </thead>
+      <tbody id="vocab-table"></tbody>
+    </table>
+
+    <div class="flex items-center justify-end gap-2 mt-3">
+      <button id="btn-prev2" class="px-3 py-1 text-sm bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-30" disabled>&larr; Prev</button>
+      <span id="page-label2" class="text-xs text-gray-500"></span>
+      <button id="btn-next2" class="px-3 py-1 text-sm bg-white border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-30">&rarr; Next</button>
+    </div>
+  </div>
+
+  <script>
+    const enc = window.GPTTokenizer_r50k_base;
+    const TOTAL = 50257;
+
+    // Build full vocab array once
+    const vocab = Array.from({ length: TOTAL }, (_, i) => ({
+      id: i,
+      text: enc.decode([i]),
+    }));
+
+    let filtered = vocab;
+    let page = 0;
+
+    const tbody = document.getElementById('vocab-table');
+    const searchInput = document.getElementById('search');
+    const pageSizeSelect = document.getElementById('page-size');
+    const resultCount = document.getElementById('result-count');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnPrev2 = document.getElementById('btn-prev2');
+    const btnNext2 = document.getElementById('btn-next2');
+    const pageLabel = document.getElementById('page-label');
+    const pageLabel2 = document.getElementById('page-label2');
+
+    function getPageSize() {
+      return parseInt(pageSizeSelect.value);
+    }
+
+    function render() {
+      const size = getPageSize();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / size));
+      page = Math.min(page, totalPages - 1);
+
+      const start = page * size;
+      const slice = filtered.slice(start, start + size);
+
+      tbody.innerHTML = slice.map(({ id, text }) => {
+        const display = escapeHtml(text).replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/ /g, '␣');
+        return `<tr class="border-t border-gray-100 hover:bg-blue-50">
+          <td class="px-4 py-1.5 text-gray-400">${id}</td>
+          <td class="px-4 py-1.5 token-cell">${display}</td>
+        </tr>`;
+      }).join('');
+
+      resultCount.textContent = `${filtered.length.toLocaleString()} tokens`;
+      const label = `Page ${page + 1} of ${totalPages}`;
+      pageLabel.textContent = label;
+      pageLabel2.textContent = label;
+
+      btnPrev.disabled = page === 0;
+      btnNext.disabled = page >= totalPages - 1;
+      btnPrev2.disabled = page === 0;
+      btnNext2.disabled = page >= totalPages - 1;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function applySearch() {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        filtered = vocab;
+      } else if (/^\d+$/.test(q)) {
+        // Search by ID prefix
+        filtered = vocab.filter(v => String(v.id).startsWith(q));
+      } else {
+        filtered = vocab.filter(v => v.text.toLowerCase().includes(q));
+      }
+      page = 0;
+      render();
+    }
+
+    searchInput.addEventListener('input', applySearch);
+    pageSizeSelect.addEventListener('change', () => { page = 0; render(); });
+    btnPrev.addEventListener('click', () => { page--; render(); });
+    btnNext.addEventListener('click', () => { page++; render(); });
+    btnPrev2.addEventListener('click', () => { page--; render(); });
+    btnNext2.addEventListener('click', () => { page++; render(); });
+
+    render();
+  </script>
+</body>
+</html>

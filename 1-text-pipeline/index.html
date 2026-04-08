@@ -8,12 +8,28 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gpt-tokenizer@3.4.0/dist/r50k_base.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.2/dist/gsap.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="bg-gray-50 text-gray-900">
 
+  <!-- ── Intro landing ──────────────────────────────────────────────────── -->
+  <div id="intro">
+    <div class="intro-content">
+      <h1 class="intro-title">How LLMs Read Text</h1>
+      <p class="intro-desc">
+        You type a prompt. The model responds. But what happens in between?<br />
+        Step through the pipeline that turns raw text into the numbers
+        a transformer actually understands.
+      </p>
+      <p class="intro-credit">Based on Chapter 2 of <em>Build a Large Language Model From Scratch</em> by Sebastian Raschka</p>
+      <button id="btn-start" class="intro-btn">Get Started &rarr;</button>
+    </div>
+  </div>
+
   <!-- Stage: one step visible at a time, centered -->
-  <div id="stage">
+  <div id="stage" class="hidden">
 
     <!-- Step 1: Text Input -->
     <section id="step-input" class="step active">
@@ -21,7 +37,7 @@
         <div class="step-badge">Step 1 of 7</div>
         <h2 class="section-title">You type a prompt. This is where it all begins.</h2>
         <p class="section-desc">
-          Every interaction with an LLM starts here &mdash; raw text. But the model doesn't read words the way you do.
+          Every interaction with an LLM starts here: raw text. But the model doesn't read words the way you do.
           Let's peek behind the curtain.
         </p>
         <textarea
@@ -45,7 +61,7 @@
         <div class="step-badge">Step 2 of 7</div>
         <h2 class="section-title">The first thing the model does? Chop your text into tokens.</h2>
         <p class="section-desc">
-          The tokenizer uses Byte Pair Encoding to split text into subword units.
+          The tokenizer uses <a href="https://en.wikipedia.org/wiki/Byte-pair_encoding" target="_blank" class="text-blue-600 underline hover:text-blue-800">Byte Pair Encoding (BPE)</a> to split text into subword units.
           Common words stay whole, rarer words get broken into pieces.
         </p>
         <div id="tokens-display" class="flex flex-wrap gap-1.5 mt-4"></div>
@@ -58,10 +74,15 @@
         <div class="step-badge">Step 3 of 7</div>
         <h2 class="section-title">Each token is just a number in a 50,257-word dictionary.</h2>
         <p class="section-desc">
-          The model doesn't see text &mdash; it sees integers. Every token maps to a unique ID
-          in GPT-2's vocabulary. These numbers are what actually flow into the network.
+          The model doesn't see text. It sees integers. Every token maps to a unique ID
+          in the vocabulary. In our example, we use GPT-2's vocabulary of 50,257 entries.
+          <a href="vocab.html" target="_blank" class="text-blue-600 underline hover:text-blue-800">Browse the full vocabulary &rarr;</a>
         </p>
         <div id="token-ids-display" class="flex flex-wrap gap-1.5 mt-4"></div>
+        <div class="mt-5">
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">As the model sees it</p>
+          <div id="ids-matrix" class="matrix-katex overflow-x-auto"></div>
+        </div>
       </div>
     </section>
 
@@ -69,25 +90,44 @@
     <section id="step-sliding-window" class="step">
       <div class="step-inner">
         <div class="step-badge">Step 4 of 7</div>
-        <h2 class="section-title">The model never sees all tokens at once &mdash; it trains on sliding windows.</h2>
+        <h2 class="section-title">The model never sees all tokens at once. It trains on sliding windows.</h2>
         <p class="section-desc">
-          During training, we create overlapping chunks. The <strong class="text-blue-600">input</strong>
-          is a window of tokens, the <strong class="text-emerald-600">target</strong> is shifted
-          by one &mdash; the model learns to predict the next token.
+          During training, we create chunks of tokens.
+          The <strong class="text-blue-600">input</strong> is what the model sees,
+          the <strong class="text-emerald-600">target</strong> is what it should predict: the same window shifted by one token.
+          By comparing its prediction to the target, the model learns.
         </p>
         <div class="flex flex-col sm:flex-row gap-6 mt-4">
-          <label class="flex items-center gap-2 text-sm text-gray-600">
-            max_length
-            <input id="slider-maxlen" type="range" min="2" max="10" value="4" class="accent-blue-600" />
-            <span id="val-maxlen" class="font-mono text-blue-600 font-semibold">4</span>
-          </label>
-          <label class="flex items-center gap-2 text-sm text-gray-600">
-            stride
-            <input id="slider-stride" type="range" min="1" max="10" value="1" class="accent-purple-600" />
-            <span id="val-stride" class="font-mono text-purple-600 font-semibold">1</span>
-          </label>
+          <div class="flex flex-col gap-1">
+            <label class="flex items-center gap-2 text-sm text-gray-600">
+              max_length
+              <input id="slider-maxlen" type="range" min="2" max="10" value="4" class="accent-blue-600" />
+              <span id="val-maxlen" class="font-mono text-blue-600 font-semibold">4</span>
+            </label>
+            <p class="text-xs text-gray-400">How many tokens fit in each window.</p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="flex items-center gap-2 text-sm text-gray-600">
+              stride
+              <input id="slider-stride" type="range" min="1" max="10" value="1" class="accent-purple-600" />
+              <span id="val-stride" class="font-mono text-purple-600 font-semibold">1</span>
+            </label>
+            <p class="text-xs text-gray-400">How many tokens to slide forward between windows.</p>
+          </div>
         </div>
         <div id="sliding-window-display" class="mt-6 space-y-3 overflow-x-auto max-h-64 overflow-y-auto"></div>
+        <div id="sw-matrices" class="mt-6 hidden">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <p class="text-xs font-semibold text-blue-600 uppercase tracking-wide mb-2">Input Matrix</p>
+              <div id="matrix-input" class="matrix-katex overflow-x-auto"></div>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wide mb-2">Target Matrix</p>
+              <div id="matrix-target" class="matrix-katex overflow-x-auto"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -97,9 +137,9 @@
         <div class="step-badge">Step 5 of 7</div>
         <h2 class="section-title">A bare number isn't useful. Each token gets an embedding vector.</h2>
         <p class="section-desc">
-          Token IDs look up learned embedding vectors &mdash; dense numerical representations that capture meaning.
+          Token IDs look up learned embedding vectors, dense numerical representations that capture meaning.
           Click a token to see its illustrative 16-dimensional vector.
-          <span class="text-amber-600 text-xs font-medium">(Illustrative &mdash; not real trained weights)</span>
+          <span class="text-amber-600 text-xs font-medium">(Illustrative, not real trained weights)</span>
         </p>
         <div id="token-embed-picks" class="flex flex-wrap gap-1.5 mt-4"></div>
         <div id="token-embed-chart-wrap" class="mt-6 hidden">
@@ -140,7 +180,7 @@
         <h2 class="section-title">Token + Position = the final input the transformer sees.</h2>
         <p class="section-desc">
           Add the token embedding and positional embedding element-wise. This combined vector carries
-          both <em>what</em> the token is and <em>where</em> it appears &mdash; ready for the transformer.
+          both <em>what</em> the token is and <em>where</em> it appears. This is what flows into the transformer.
           <span class="text-amber-600 text-xs font-medium">(Illustrative vectors)</span>
         </p>
         <div id="input-embed-picks" class="flex flex-wrap gap-1.5 mt-4"></div>

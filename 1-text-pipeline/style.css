@@ -1,3 +1,64 @@
+/* ── Intro landing ────────────────────────────────────────────────────────── */
+#intro {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+}
+
+#intro.hidden { display: none !important; }
+
+.intro-content {
+  max-width: 34rem;
+}
+
+.intro-title {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: #111827;
+  margin: 0 0 0.75rem 0;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.intro-desc {
+  font-size: 0.95rem;
+  color: #6b7280;
+  line-height: 1.7;
+  margin: 0 0 1.25rem 0;
+}
+
+.intro-credit {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin: 0 0 2rem 0;
+}
+
+.intro-credit em {
+  font-style: italic;
+}
+
+.intro-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 2rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: #2563eb;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.intro-btn:hover {
+  background: #1d4ed8;
+}
+
 /* ── Stage: full-viewport, one step at a time ────────────────────────────── */
 #stage {
   min-height: 100vh;
@@ -15,6 +76,24 @@
 
 .step.active {
   display: block;
+}
+
+/* ── Debug mode: all steps visible ───────────────────────────────────────── */
+body.debug #intro { display: none !important; }
+body.debug #step-nav { display: none !important; }
+
+body.debug #stage {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 1rem;
+  min-height: auto;
+}
+
+body.debug .step {
+  display: block !important;
+  opacity: 1 !important;
 }
 
 .step-inner {
@@ -177,9 +256,10 @@
 }
 
 .inline-token-id .it-id {
-  font-size: 0.6rem;
-  opacity: 0.5;
-  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  opacity: 0.75;
+  margin-top: 0.2rem;
+  font-weight: 500;
 }
 
 /* ── Sliding window pair ─────────────────────────────────────────────────── */
@@ -208,13 +288,34 @@
 }
 
 .sw-token {
-  display: inline-block;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
   padding: 0.15rem 0.35rem;
   border-radius: 0.3rem;
   border-bottom: 2px solid;
   font-family: ui-monospace, monospace;
   font-size: 0.8rem;
   white-space: pre;
+}
+
+.sw-token-id {
+  font-size: 0.72rem;
+  opacity: 0.75;
+  margin-top: 0.2rem;
+  font-weight: 500;
+}
+
+/* ── KaTeX matrix ────────────────────────────────────────────────────────── */
+.matrix-katex .katex-display {
+  text-align: left !important;
+  margin: 0 !important;
+  padding-top: 0.5rem;
+}
+
+.matrix-katex .katex {
+  font-size: 1rem;
+  text-align: left !important;
 }
 
 /* ── Scrollbar ───────────────────────────────────────────────────────────── */

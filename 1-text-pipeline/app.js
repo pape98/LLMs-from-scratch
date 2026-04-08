@@ -52,6 +52,23 @@ function tokenize(text) {
   return ids.map((id) => ({ text: encoder.decode([id]), id }));
 }
 
+// ── Intro ──────────────────────────────────────────────────────────────────
+const intro = document.getElementById('intro');
+const stage = document.getElementById('stage');
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  gsap.to(intro, {
+    opacity: 0,
+    duration: 0.35,
+    ease: 'power2.in',
+    onComplete: () => {
+      intro.classList.add('hidden');
+      stage.classList.remove('hidden');
+      gsap.fromTo(stage, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out' });
+    },
+  });
+});
+
 // ── Step IDs in order ───────────────────────────────────────────────────────
 const STEP_SECTIONS = [
   'step-input', 'step-tokens', 'step-token-ids', 'step-sliding-window',
@@ -257,6 +274,11 @@ function renderTokenIdsStep() {
   idSpans.forEach((span, i) => {
     gsap.delayedCall(i * 0.05, () => animateCountUp(span, tokens[i].id));
   });
+
+  // Render KaTeX vector
+  const ids = tokens.map(t => t.id);
+  const latex = `\\begin{bmatrix} ${ids.join(' & ')} \\end{bmatrix}`;
+  katex.render(latex, document.getElementById('ids-matrix'), { displayMode: true });
 }
 
 function renderSlidingWindow() {
@@ -291,7 +313,13 @@ function renderSlidingWindow() {
       span.style.background = bgFor(start + j);
       span.style.color = colorFor(start + j);
       span.style.borderBottomColor = colorFor(start + j);
-      span.textContent = tok.text.trim();
+      const text = document.createElement('span');
+      text.textContent = tok.text.trim();
+      const id = document.createElement('span');
+      id.className = 'sw-token-id';
+      id.textContent = tok.id;
+      span.appendChild(text);
+      span.appendChild(id);
       pair.appendChild(span);
     });
 
@@ -311,7 +339,13 @@ function renderSlidingWindow() {
       span.style.background = bgFor(start + 1 + j);
       span.style.color = colorFor(start + 1 + j);
       span.style.borderBottomColor = colorFor(start + 1 + j);
-      span.textContent = tok.text.trim();
+      const text = document.createElement('span');
+      text.textContent = tok.text.trim();
+      const id = document.createElement('span');
+      id.className = 'sw-token-id';
+      id.textContent = tok.id;
+      span.appendChild(text);
+      span.appendChild(id);
       pair.appendChild(span);
     });
 
@@ -323,6 +357,29 @@ function renderSlidingWindow() {
     { opacity: 0, x: -20 },
     { opacity: 1, x: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' }
   );
+
+  // Build KaTeX matrices
+  const inputRows = [];
+  const targetRows = [];
+  for (let start = 0; start + maxLen < tokens.length; start += stride) {
+    inputRows.push(tokens.slice(start, start + maxLen).map(t => t.id));
+    targetRows.push(tokens.slice(start + 1, start + maxLen + 1).map(t => t.id));
+  }
+
+  const matricesEl = document.getElementById('sw-matrices');
+  if (inputRows.length) {
+    matricesEl.classList.remove('hidden');
+    renderKatexMatrix('matrix-input', inputRows);
+    renderKatexMatrix('matrix-target', targetRows);
+  } else {
+    matricesEl.classList.add('hidden');
+  }
+}
+
+function renderKatexMatrix(containerId, rows) {
+  const body = rows.map(r => r.join(' & ')).join(' \\\\ ');
+  const latex = `\\begin{bmatrix} ${body} \\end{bmatrix}`;
+  katex.render(latex, document.getElementById(containerId), { displayMode: true });
 }
 
 function renderTokenEmbedPicks() {
@@ -425,6 +482,10 @@ btnBack.addEventListener('click', () => goToStep(currentStep - 1, 'back'));
 
 // Keyboard navigation
 document.addEventListener('keydown', (e) => {
+  if (!intro.classList.contains('hidden')) {
+    if (e.key === 'Enter') document.getElementById('btn-start').click();
+    return;
+  }
   if (e.key === 'ArrowRight' && currentStep > 0) {
     btnNext.click();
   } else if (e.key === 'ArrowLeft' && currentStep > 0) {
@@ -437,5 +498,18 @@ document.addEventListener('keydown', (e) => {
 document.getElementById('slider-maxlen').addEventListener('input', renderSlidingWindow);
 document.getElementById('slider-stride').addEventListener('input', renderSlidingWindow);
 
-// Init nav state
+// ── Debug mode ─────────────────────────────────────────────────────────────
+if (new URLSearchParams(window.location.search).has('debug') || window.location.hash === '#debug') {
+  document.body.classList.add('debug');
+  stage.classList.remove('hidden');
+
+  // Auto-tokenize the default text and render all steps
+  tokens = tokenize(document.getElementById('input-text').value.trim());
+  for (let i = 1; i < TOTAL_STEPS; i++) {
+    rendered.add(i);
+    renderStep(i);
+  }
+}
+
+// Init
 updateNav();
